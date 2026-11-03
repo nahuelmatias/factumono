@@ -44,6 +44,10 @@ class AsistenteCancelado(Exception):
     """El usuario salió del asistente (el avance queda guardado)."""
 
 
+class AsistenteVolver(Exception):
+    """El usuario escribió «atrás»: se vuelve al paso anterior sin perder lo hecho."""
+
+
 @dataclass
 class Avance:
     """Lo que ya se hizo. Se guarda en disco por ambiente para retomar."""
@@ -198,6 +202,8 @@ class Asistente:
             r = self.io.preguntar(texto, defecto).strip()
             if r.lower() in {"salir", "q"}:
                 raise AsistenteCancelado
+            if r.lower() in {"atrás", "atras", "volver"}:
+                raise AsistenteVolver
             if r or not obligatorio:
                 return r
             self.io.mostrar("  Este dato es obligatorio.")
@@ -210,18 +216,28 @@ class Asistente:
         io.mostrar("Factumono — asistente de configuración")
         io.mostrar("Te guío paso a paso. Podés escribir «salir» en cualquier pregunta: el avance")
         io.mostrar("queda guardado y la próxima vez seguimos desde ahí.")
+        io.mostrar("Si te equivocás, escribí «atrás» para volver al paso anterior.")
         try:
             av = self._elegir_ambiente_y_retomar(ambiente)
-            if av.paso < 1:
-                self._datos(av)
-            if av.paso < 2:
-                self._clave_y_csr(av)
-            if av.paso < 3:
-                self._tramites_arca(av)
-            if av.paso < 4:
-                self._certificado(av)
-            if av.paso < 5:
-                self._guardar(av)
+            pasos = {
+                1: self._datos,
+                2: self._clave_y_csr,
+                3: self._tramites_arca,
+                4: self._certificado,
+                5: self._guardar,
+            }
+            actual = next((n for n in pasos if av.paso < n), 6)
+            while actual <= len(pasos):
+                try:
+                    pasos[actual](av)
+                    actual += 1
+                except AsistenteVolver:
+                    # El paso 2 (clave y CSR) es automático: no se vuelve a él. La clave que ya
+                    # existe se reutiliza, así que un certificado ya emitido sigue valiendo.
+                    actual = 1 if actual <= 3 else actual - 1
+                    av.paso = min(av.paso, actual - 1)
+                    guardar_avance(av)
+                    io.mostrar(f"↩ Volvemos al paso {actual}.")
             ok = self._verificar(av)
         except AsistenteCancelado:
             io.mostrar()
@@ -270,7 +286,9 @@ class Asistente:
             io.mostrar(f"Perfil: {previo.razon_social} — CUIT {cuit_mod.formatear(previo.cuit)}")
         else:
             while True:
-                texto = self._pedir("Tu CUIT (con o sin guiones)", previo.cuit if previo else None)
+                texto = self._pedir(
+                    "Tu CUIT (con o sin guiones)", av.cuit or (previo.cuit if previo else None)
+                )
                 try:
                     av.cuit = cuit_mod.normalizar(texto)
                     break
@@ -278,7 +296,7 @@ class Asistente:
                     io.mostrar(f"  {e}")
             av.razon_social = self._pedir(
                 "Tu nombre o razón social (como figura en ARCA)",
-                previo.razon_social if previo else None,
+                av.razon_social or (previo.razon_social if previo else None),
             )
             io.mostrar("Tu condición frente al IVA:")
             io.mostrar("  1) Monotributista")
@@ -292,7 +310,7 @@ class Asistente:
                 io.mostrar("  Escribí 1 o 2.")
             av.domicilio = self._pedir(
                 "Tu domicilio comercial (sale impreso en la factura)",
-                previo.domicilio if previo else None,
+                av.domicilio or (previo.domicilio if previo else None),
             )
             av.iibb = self._pedir(
                 "Ingresos Brutos (ej.: Exento, o tu número) — Enter para dejar en blanco",
@@ -316,7 +334,7 @@ class Asistente:
                 except ValueError:
                     io.mostrar("  Usá el formato DD/MM/AAAA.")
         sufijo = "prod" if av.ambiente == "prod" else "homo"
-        av.alias = self._pedir("Alias para el certificado", f"factumono-{sufijo}")
+        av.alias = self._pedir("Alias para el certificado", av.alias or f"factumono-{sufijo}")
         av.paso = 1
         guardar_avance(av)
 
@@ -377,7 +395,7 @@ class Asistente:
         if io.confirmar("¿Abro ARCA en tu navegador?", True):
             io.abrir(url)
         io.mostrar("Cuando tengas el archivo .crt descargado, seguimos.")
-        io.preguntar("Presioná Enter para continuar", "")
+        self._pedir("Presioná Enter para continuar (o «atrás»)", "", obligatorio=False)
         av.paso = 3
         guardar_avance(av)
 

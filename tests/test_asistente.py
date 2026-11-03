@@ -111,6 +111,26 @@ def correr(
     return Asistente(io, verificar).correr(ambiente), llamadas
 
 
+def test_escribir_atras_vuelve_al_paso_de_datos_y_conserva_la_clave(
+    tmp_path: Path, carpeta_certificados: Path
+) -> None:
+    io = Guion(
+        *DATOS_HOMO,
+        "s",  # ¿abro ARCA?
+        "atrás",  # en «Presioná Enter»: vuelve a los datos
+        "", "", "1", "", "", "", "", "",  # los datos otra vez (Enter = lo que ya había)
+        "s",
+        "",
+        emitir_crt("homo", tmp_path / "descargado.crt", carpeta_certificados),
+        "",  # punto de venta (1)
+    )  # fmt: skip
+    ok, _ = correr(io)
+    assert ok
+    assert "Volvemos al paso 1" in io.texto
+    assert "Reutilizo tu clave privada" in io.texto  # la clave no se pisa al volver
+    assert config.cargar().perfil().cuit == CUIT
+
+
 def test_flujo_completo_en_homologacion(tmp_path: Path, carpeta_certificados: Path) -> None:
     io = Guion(
         *DATOS_HOMO,

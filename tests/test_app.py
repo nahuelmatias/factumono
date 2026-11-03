@@ -576,6 +576,45 @@ def test_el_asistente_web_pega_el_certificado_como_texto(
     assert "Subí el archivo" in c.post("/asistente/certificado", data={"ambiente": "homo"}).text
 
 
+def test_el_asistente_web_deja_volver_y_empezar_de_nuevo(
+    perfil: Perfil, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from factumono.app import servicios as srv_mod
+
+    monkeypatch.setattr(srv_mod, "carpeta_certificados", lambda a: tmp_path / "certs" / a)
+    svc = Servicios(lambda n, a: (_ for _ in ()).throw(config.ConfigError("x")), lambda: AHORA)
+    c = TestClient(crear_app(svc, TOKEN), follow_redirects=False)
+    c.cookies.set(COOKIE, TOKEN)
+    datos = {
+        "ambiente": "homo", "cuit": CUIT, "razon_social": "N",
+        "condicion": "Responsable Monotributo", "domicilio": "D",
+    }  # fmt: skip
+    c.post("/asistente/datos", data=datos)
+    c.post("/asistente/tramites", data={"ambiente": "homo"})
+    av = asis.cargar_avance("homo")
+    assert av
+    key = Path(av.key).read_bytes()
+    crt = _crt_para(Path(av.key), tmp_path / "t.crt")
+    c.post("/asistente/certificado", data={"ambiente": "homo"}, files={"archivo": ("a.crt", crt)})
+    assert "Paso 5: guardar" in c.get("/asistente?ambiente=homo").text
+
+    # se puede volver a cualquier paso ya hecho, sin perder lo avanzado
+    pantallas = ((1, "Paso 1: tus datos"), (2, "Paso 2: tu clave"), (3, "Paso 3: los trámites"))
+    for n, titulo in pantallas:
+        assert titulo in c.get(f"/asistente?ambiente=homo&paso={n}").text
+    assert "BEGIN CERTIFICATE REQUEST" in c.get("/asistente?ambiente=homo&paso=3").text
+    assert "Paso 5: guardar" in c.get("/asistente?ambiente=homo&paso=6").text  # no se salta pasos
+    # rehacer los datos con el mismo CUIT y alias conserva la clave y el certificado
+    c.post("/asistente/datos", data=datos)
+    av2 = asis.cargar_avance("homo")
+    assert av2 and av2.paso == 4 and av2.crt and Path(av2.key).read_bytes() == key
+
+    # empezar de nuevo olvida el avance, pero nunca la clave
+    assert c.post("/asistente/reiniciar", data={"ambiente": "homo"}).status_code == 303
+    assert asis.cargar_avance("homo") is None and Path(av.key).read_bytes() == key
+    assert "Paso 1: tus datos" in c.get("/asistente?ambiente=homo").text
+
+
 def test_el_icono_y_los_archivos_estaticos_se_sirven(mundo: Mundo) -> None:
     assert mundo.c.get("/static/icono.png").content.startswith(b"\x89PNG")
     assert b"htmx" in mundo.c.get("/static/htmx.min.js").content[:200]

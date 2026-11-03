@@ -171,6 +171,8 @@ class EstadoWizard:
     avance: asis.Avance
     csr_texto: str = ""
     problemas: list[str] = field(default_factory=list)
+    vista: int = 1  # pantalla que se muestra (1-6); puede ser anterior al avance
+    tope: int = 1  # la más avanzada a la que se puede ir
 
 
 @dataclass
@@ -885,7 +887,7 @@ class Servicios:
 
     # --- asistente de primera vez ----------------------------------------------------------
 
-    def wizard(self, ambiente: str | None = None) -> EstadoWizard:
+    def wizard(self, ambiente: str | None = None, ver: int | None = None) -> EstadoWizard:
         cfg = config.cargar()
         amb = ambiente or ("prod" if cfg.perfiles and cfg.ambiente == "prod" else "homo")
         if amb == "prod" and not cfg.perfiles:
@@ -896,7 +898,14 @@ class Servicios:
         csr = ""
         if av.csr and Path(av.csr).is_file():
             csr = Path(av.csr).read_text(encoding="utf-8")
-        return EstadoWizard(ambiente=amb, paso=av.paso, avance=av, csr_texto=csr)
+        # Pantalla natural según el avance (el paso 2, la clave, es automático y se salta).
+        tope = 1 if av.paso < 2 else min(av.paso + 1, asis.TOTAL_PASOS)
+        if av.paso == 2:
+            tope = 3
+        vista = ver if ver is not None and 1 <= ver <= tope else tope
+        return EstadoWizard(
+            ambiente=amb, paso=av.paso, avance=av, csr_texto=csr, vista=vista, tope=tope
+        )
 
     def wizard_datos(
         self,
@@ -913,6 +922,7 @@ class Servicios:
     ) -> asis.Avance:
         cfg = config.cargar()
         av = self.wizard(ambiente).avance
+        antes = (av.cuit, av.alias)
         previo = cfg.perfiles.get(av.perfil)
         if ambiente == "prod" and previo:
             av.cuit, av.razon_social = previo.cuit, previo.razon_social
@@ -939,14 +949,18 @@ class Servicios:
                     raise ErrorUsuario("El inicio de actividades va como DD/MM/AAAA.") from None
         sufijo = "prod" if ambiente == "prod" else "homo"
         av.alias = alias.strip() or f"factumono-{sufijo}"
-        av.paso = 1
+        # Si vuelve a este paso y no cambia ni el CUIT ni el alias, la clave y el certificado
+        # siguen valiendo: no se pierde lo avanzado.
+        if not (av.paso >= 2 and antes == (av.cuit, av.alias)):
+            av.paso = 1
+            av.crt = ""
         asis.guardar_avance(av)
         # El paso 2 (clave y CSR) es automático.
         key, csr, _ = generar_clave_y_csr(
             carpeta_certificados(ambiente), av.alias, av.cuit, av.razon_social
         )
         av.key, av.csr = str(key), str(csr)
-        av.paso = 2
+        av.paso = max(av.paso, 2)
         asis.guardar_avance(av)
         return av
 
@@ -977,7 +991,7 @@ class Servicios:
 
         en_cert = cuit_del_certificado(cert.public_bytes(serialization.Encoding.PEM))
         av.crt = str(destino)
-        av.paso = 4
+        av.paso = max(av.paso, 4)
         asis.guardar_avance(av)
         if en_cert and en_cert != av.cuit:
             raise ErrorUsuario(
@@ -1003,7 +1017,7 @@ class Servicios:
             p = cfg.perfiles[av.perfil]
             cfg.perfiles[av.perfil] = replace(p, categoria_monotributo=categoria.strip().upper())
             config.guardar(cfg)
-        av.paso = 5
+        av.paso = max(av.paso, 5)
         asis.guardar_avance(av)
         return av
 
@@ -1019,6 +1033,10 @@ class Servicios:
         return d
 
     def wizard_terminar(self, ambiente: str) -> None:
+        asis.olvidar_avance(ambiente)
+
+    def wizard_reiniciar(self, ambiente: str) -> None:
+        """Empezar de nuevo: olvida el avance, no la clave (puede haber un certificado emitido)."""
         asis.olvidar_avance(ambiente)
 
 

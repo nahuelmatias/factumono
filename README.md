@@ -54,6 +54,9 @@ No hace falta saber de programación ni tener Python.
    `.crt` que descargás (podés arrastrarlo a la ventana) y prueba que todo funcione. Empezá por
    **homologación** (pruebas, sin validez fiscal). Si se corta a la mitad, volvé a abrirlo desde
    *Inicio → Factumono – Configurar*: sigue donde quedó.
+   ¿Te equivocaste o te pasaste de paso? En la consola escribí «atrás» en cualquier pregunta; en la
+   ventana, tocá un paso ya hecho o «Empezar de nuevo». Tu clave privada nunca se pisa: si rehacés
+   los datos con el mismo CUIT y alias, el certificado que ya bajaste sigue valiendo.
 5. **Facturá.** Desde Claude Desktop (reiniciándolo la primera vez) o desde una terminal:
    `factumono emitir`.
 

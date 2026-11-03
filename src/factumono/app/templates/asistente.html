@@ -2,20 +2,23 @@
 {% block titulo %}Factumono · Configuración{% endblock %}
 {% block contenido %}
 {% set av = w.avance %}
-{% set paso = w.paso %}
+{% set paso = w.vista %}
+{% set base = "/asistente?ambiente=" ~ w.ambiente ~ "&paso=" %}
 <h1>Configuremos Factumono</h1>
 <p class="suave">Ambiente: <strong>{{ "Producción (comprobantes reales)" if w.ambiente == "prod" else "Homologación (pruebas)" }}</strong>.
-  Podés cerrar esta ventana en cualquier momento: el avance queda guardado.</p>
+  Podés cerrar esta ventana en cualquier momento: el avance queda guardado, y podés volver a cualquier paso ya hecho.</p>
 
 <ol class="pasos">
   {% set nombres = ["Tus datos", "Clave", "Trámites en ARCA", "Certificado", "Guardar", "Probar"] %}
   {% for n in nombres %}
     {% set i = loop.index %}
-    <li class="{{ 'hecho' if paso >= i else ('actual' if paso + 1 == i else '') }}">{{ i }}. {{ n }}</li>
+    {% set ir = i <= w.tope and i != paso and not (i == 2 and w.tope < 3) %}
+    <li class="{{ 'actual' if paso == i else ('hecho' if i <= w.paso else '') }}">
+      {% if ir %}<a href="{{ base }}{{ i }}">{{ i }}. {{ n }}</a>{% else %}{{ i }}. {{ n }}{% endif %}</li>
   {% endfor %}
 </ol>
 
-{% if paso < 2 %}
+{% if paso == 1 %}
 <section class="tarjeta">
   <h2 style="margin-top:0">Paso 1: tus datos</h2>
   <form method="post" action="/asistente/datos">
@@ -50,6 +53,15 @@
 
 {% elif paso == 2 %}
 <section class="tarjeta">
+  <h2 style="margin-top:0">Paso 2: tu clave privada</h2>
+  <div class="ok">✅ Se generó sola cuando completaste tus datos. Queda únicamente en esta compu y nunca se sube a ningún lado.</div>
+  <p>Alias: <code>{{ av.alias }}</code><br>Archivo: <code>{{ av.key }}</code></p>
+  <p class="suave">Si volvés a tus datos y no cambiás el CUIT ni el alias, se reutiliza esta misma clave (así el certificado de ARCA sigue valiendo).</p>
+  <div class="acciones"><a class="boton suave" href="{{ base }}1">← Volver a mis datos</a> <a class="boton" href="{{ base }}3">Seguir</a></div>
+</section>
+
+{% elif paso == 3 %}
+<section class="tarjeta">
   <h2 style="margin-top:0">Paso 3: los trámites en ARCA</h2>
   <div class="ok">✅ Ya generé tu clave privada (queda solo en esta compu) y tu pedido de certificado. Ahora hay que llevar ese pedido a ARCA.</div>
   <ol class="instrucciones">
@@ -76,11 +88,11 @@
   </div>
   <form method="post" action="/asistente/tramites">
     <input type="hidden" name="ambiente" value="{{ w.ambiente }}">
-    <div class="acciones"><button type="submit">Ya lo hice y tengo el .crt</button></div>
+    <div class="acciones"><a class="boton suave" href="{{ base }}1">← Volver</a> <button type="submit">Ya lo hice y tengo el .crt</button></div>
   </form>
 </section>
 
-{% elif paso == 3 %}
+{% elif paso == 4 %}
 <section class="tarjeta">
   <h2 style="margin-top:0">Paso 4: el certificado de ARCA</h2>
   <p>Subí el archivo <code>.crt</code> que descargaste (o pegá su contenido). Verifico que corresponda a tu clave.</p>
@@ -90,11 +102,12 @@
     <input id="archivo" type="file" name="archivo" accept=".crt,.pem,.cer">
     <label for="texto">…o pegá el contenido</label>
     <textarea id="texto" name="texto" rows="5" placeholder="-----BEGIN CERTIFICATE-----"></textarea>
-    <div class="acciones"><button type="submit">Validar certificado</button></div>
+    {% if w.paso >= 4 %}<div class="ok">✅ Ya cargaste un certificado válido. Si te equivocaste, subí otro y lo reemplazo.</div>{% endif %}
+    <div class="acciones"><a class="boton suave" href="{{ base }}3">← Volver (ver el pedido de certificado)</a> <button type="submit">Validar certificado</button></div>
   </form>
 </section>
 
-{% elif paso == 4 %}
+{% elif paso == 5 %}
 <section class="tarjeta">
   <h2 style="margin-top:0">Paso 5: guardar</h2>
   <div class="ok">✅ El certificado es válido y corresponde a tu clave.</div>
@@ -109,7 +122,7 @@
       {% for c in categorias %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
     </select>
     {% endif %}
-    <div class="acciones"><button type="submit">Guardar</button></div>
+    <div class="acciones"><a class="boton suave" href="{{ base }}4">← Volver</a> <button type="submit">Guardar</button></div>
   </form>
 </section>
 
@@ -118,9 +131,15 @@
   <h2 style="margin-top:0">Paso 6: probemos la conexión con ARCA</h2>
   <form hx-post="/asistente/verificar" hx-target="#verificacion" hx-indicator="#verificacion">
     <input type="hidden" name="ambiente" value="{{ w.ambiente }}">
-    <div class="acciones"><button type="submit">Probar ahora</button></div>
+    <div class="acciones"><a class="boton suave" href="{{ base }}5">← Volver</a> <button type="submit">Probar ahora</button></div>
   </form>
   <div id="verificacion"></div>
 </section>
 {% endif %}
+
+<form method="post" action="/asistente/reiniciar" style="margin-top:1.5rem"
+      onsubmit="return confirm('¿Empezar de nuevo? Se borra lo que cargaste en el asistente. Tu clave privada no se toca.');">
+  <input type="hidden" name="ambiente" value="{{ w.ambiente }}">
+  <button type="submit" class="suave">Empezar de nuevo</button>
+</form>
 {% endblock %}

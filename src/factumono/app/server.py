@@ -177,8 +177,10 @@ def crear_app(
     # --- asistente de primera vez --------------------------------------------------------
 
     @app.get("/asistente", response_class=HTMLResponse)
-    def asistente(request: Request, ambiente: str | None = None) -> HTMLResponse:
-        w = svc.wizard(ambiente)
+    def asistente(
+        request: Request, ambiente: str | None = None, paso: int | None = None
+    ) -> HTMLResponse:
+        w = svc.wizard(ambiente, paso)
         return pagina(
             request,
             "asistente.html",
@@ -209,6 +211,11 @@ def crear_app(
             domicilio=domicilio, iibb=iibb, nombre_fantasia=nombre_fantasia, inicio=inicio,
             alias=alias,
         )  # fmt: skip
+        return RedirectResponse(f"/asistente?ambiente={ambiente}", status_code=303)
+
+    @app.post("/asistente/reiniciar")
+    def asistente_reiniciar(ambiente: Annotated[str, Form()]) -> RedirectResponse:
+        svc.wizard_reiniciar(ambiente)
         return RedirectResponse(f"/asistente?ambiente={ambiente}", status_code=303)
 
     @app.post("/asistente/tramites")

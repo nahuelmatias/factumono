@@ -110,6 +110,7 @@ td.der, th.der { text-align: right; }
 .pasos { display: flex; gap: 0.4rem; flex-wrap: wrap; margin: 1rem 0; padding: 0; list-style: none; }
 .pasos li { padding: 0.35rem 0.8rem; border-radius: 999px; background: var(--dorado-claro); color: var(--suave); font-weight: 700; font-size: 0.9rem; }
 .pasos li.hecho { background: var(--ok-fondo); color: var(--ok); }
+.pasos li a { color: inherit; text-decoration: underline; }
 .pasos li.actual { background: var(--dorado); color: #fff; }
 ol.instrucciones { padding-left: 1.4rem; }
 ol.instrucciones li { margin: 0.5rem 0; }
