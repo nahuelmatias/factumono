@@ -2,7 +2,7 @@
   <div class="info">{% if concepto == "1" %}Los productos no llevan período.{% else %}Esta factura sale sin período (solo vale para productos).{% endif %}</div>
   {% if concepto != "1" %}<div class="error">Los servicios necesitan período: elegí otra opción.</div>{% endif %}
 {% elif modo == "dia_emision" %}
-  <div class="info">El período es solo el día de emisión: hoy, {{ hoy }}.</div>
+  <div class="info">El período es solo el día del comprobante (hoy, {{ hoy }}, o la fecha que elijas).</div>
 {% elif modo == "rango" %}
   <div class="dos">
     <div><label for="desde">Desde</label><input id="desde" name="desde" type="date" required></div>

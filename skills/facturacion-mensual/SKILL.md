@@ -60,6 +60,16 @@ por **preparar → mostrar el preview → confirmar**. Nada se emite sin que el 
   y confirmación.
 - Cuando un cliente tiene plantilla, `preparar_comprobante(cliente="acme")` sin importe usa sus ítems.
 
+## Fecha del comprobante
+
+- Por defecto es hoy. Si el usuario dice «con fecha del viernes / del 18/12», pasá
+  `fecha_comprobante="18/12/2026"` (DD/MM/AAAA) a `preparar_comprobante`.
+- ARCA permite hasta 5 días antes o después de hoy para productos (hacia adelante, dentro del mes)
+  y hasta 10 para servicios, y no una fecha anterior a la del último comprobante emitido. Si la
+  tool la rechaza, mostrale el motivo y el rango que sí sirve; no insistas ni cambies la fecha por
+  tu cuenta.
+- Si el preview dice «distinta de hoy», mencionáselo al usuario antes de pedir la confirmación.
+
 ## Otras consultas
 
 - "¿Cuánto facturé este año?" → `resumen_facturacion` (sin fechas = lo que va del año; para

@@ -1,8 +1,10 @@
 """Texto de preview de un comprobante, que se muestra antes de pedir el CAE."""
 
 import textwrap
+from datetime import date
 
 from factumono.core import cuit as cuit_mod
+from factumono.core.fechas import distancia_a_hoy
 from factumono.core.fechas import mostrar as _fecha
 from factumono.core.models import (
     NOMBRES_COMPROBANTE,
@@ -13,7 +15,21 @@ from factumono.core.models import (
 from factumono.core.money import formatear_ar
 
 
-def texto_preview(c: Comprobante, etiqueta_ambiente: str, numero: int, banner: str = "") -> str:
+def _aclarar(fecha: date, hoy: date | None, markdown: bool = False) -> str:
+    """Si la fecha elegida no es hoy, lo aclara: es lo que hay que ver antes de emitir."""
+    if hoy is None or fecha == hoy:
+        return ""
+    texto = f"distinta de hoy ({_fecha(hoy)}): {distancia_a_hoy(fecha, hoy)}"
+    return f" ⚠️ **{texto}**" if markdown else f"  <- {texto}"
+
+
+def texto_preview(
+    c: Comprobante,
+    etiqueta_ambiente: str,
+    numero: int,
+    banner: str = "",
+    hoy: date | None = None,
+) -> str:
     p, r = c.perfil, c.receptor
     nombre_cbte = NOMBRES_COMPROBANTE.get(c.cbte_tipo, f"Comprobante {c.cbte_tipo}")
     doc = (
@@ -29,7 +45,7 @@ def texto_preview(c: Comprobante, etiqueta_ambiente: str, numero: int, banner: s
         f" Emisor:      {p.razon_social} — CUIT {cuit_mod.formatear(p.cuit)} ({p.condicion_iva})",
         f" Comprobante: {nombre_cbte} (cód. {c.cbte_tipo:03d})"
         f" — Pto. de venta {c.punto_venta:05d} — Nro. {numero:08d}",
-        f" Fecha:       {_fecha(c.fecha)}",
+        f" Fecha:       {_fecha(c.fecha)}{_aclarar(c.fecha, hoy)}",
         f" Receptor:    {r.nombre} — {doc}",
         f"              Condición IVA: {r.condicion_iva or r.condicion_iva_id}"
         f" (código {r.condicion_iva_id})",
@@ -78,6 +94,7 @@ def markdown_preview(
     avisos: list[str] | None = None,
     info: list[str] | None = None,
     nota: str | None = None,
+    hoy: date | None = None,
 ) -> str:
     """Preview pensado para verse bien en un chat (Markdown, sin cajas de texto)."""
     p, r = c.perfil, c.receptor
@@ -94,7 +111,7 @@ def markdown_preview(
         f"### {titulo}",
         f"- **Emisor:** {p.razon_social} — CUIT {cuit_mod.formatear(p.cuit)} ({p.condicion_iva})",
         f"- **Comprobante:** {nombre_cbte} · Pto. de venta {c.punto_venta:05d} · Nro. {nro}",
-        f"- **Fecha de emisión:** {_fecha(c.fecha)}",
+        f"- **Fecha de emisión:** {_fecha(c.fecha)}{_aclarar(c.fecha, hoy, True)}",
         f"- **Receptor:** {r.nombre} — {doc} — {r.condicion_iva or r.condicion_iva_id}",
     ]
     if r.domicilio:

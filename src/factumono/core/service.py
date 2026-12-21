@@ -12,7 +12,7 @@ from typing import Protocol
 
 from factumono.arca.errors import ArcaError, ComprobanteRechazado, EstadoIncierto
 from factumono.arca.wsfe import ComprobanteConsultado, ResultadoCae
-from factumono.core.fechas import de_arca
+from factumono.core.fechas import de_arca, validar_rango, validar_vencimiento
 from factumono.core.models import (
     NOTA_DE_CREDITO_DE,
     CbteAsociado,
@@ -60,6 +60,24 @@ def coincide(consultado: ComprobanteConsultado, c: Comprobante) -> bool:
         and consultado.fecha == c.fecha
         and consultado.concepto == int(c.concepto)
     )
+
+
+def fecha_del_ultimo(wsfe: WsfeEmision, punto_venta: int, cbte_tipo: int) -> date | None:
+    """La fecha del último comprobante autorizado por ARCA para ese punto de venta y tipo."""
+    n = wsfe.ultimo_autorizado(punto_venta, cbte_tipo)
+    if not n:
+        return None
+    c = wsfe.consultar(punto_venta, cbte_tipo, n)
+    return c.fecha if c else None
+
+
+def verificar_fecha(wsfe: WsfeEmision, c: Comprobante, hoy: date) -> None:
+    """Valida la fecha del comprobante ANTES de molestar a ARCA con el pedido: dentro del rango
+    permitido según el concepto, vencimiento coherente y no anterior a la del último comprobante
+    autorizado (lo consulta a ARCA, no al historial local: puede estar incompleto)."""
+    validar_rango(c.fecha, hoy, int(c.concepto))  # sin red: si está fuera de rango, ni se consulta
+    validar_vencimiento(c.fecha, c.vto_pago)
+    validar_rango(c.fecha, hoy, int(c.concepto), fecha_del_ultimo(wsfe, c.punto_venta, c.cbte_tipo))
 
 
 def reconciliar(historial: Historial, wsfe: WsfeEmision, reg: Registro) -> Registro:
@@ -117,8 +135,13 @@ def emitir(
     ambiente: str,
     c: Comprobante,
     clave: str,
+    hoy: date | None = None,
 ) -> Emision:
     """Pide el CAE con idempotencia. Llamar solo después de que el usuario confirmó el preview.
+
+    - Con `hoy`, revalida la fecha del comprobante justo antes de numerar (el borrador pudo quedar
+      abierto y otro comprobante pudo emitirse en el medio). Las caras (CLI, MCP, GUI) siempre la
+      pasan; sin `hoy` no se revisa la fecha.
 
     - Misma `clave` ya autorizada: devuelve ese comprobante, no emite otro.
     - Misma `clave` pendiente/incierta: reconcilia con ARCA antes de volver a enviar.
@@ -134,8 +157,12 @@ def emitir(
         previo = reconciliar(historial, wsfe, previo)
         if previo.estado == AUTORIZADO:
             return Emision(previo, reconciliado=True)
+        if hoy is not None:
+            verificar_fecha(wsfe, c, hoy)
         reg = historial.actualizar(previo.id, comprobante=c, estado=PENDIENTE, error="")
     else:
+        if hoy is not None:
+            verificar_fecha(wsfe, c, hoy)
         asociado = None
         if c.cbte_asoc:
             a = c.cbte_asoc

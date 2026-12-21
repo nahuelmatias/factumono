@@ -155,6 +155,7 @@ def crear_servidor(herramientas: Herramientas | None = None) -> MCPServer:
         repetir_ultima: bool = False,
         condicion_venta: str = "Contado",
         modo_periodo: str | None = None,
+        fecha_comprobante: str | None = None,
     ) -> str:
         """PREPARA una factura (no emite nada ni toca ARCA, salvo para ver el próximo número) y
         devuelve un preview + `borrador_id`. Mostrale el preview completo al usuario.
@@ -174,10 +175,19 @@ def crear_servidor(herramientas: Herramientas | None = None) -> MCPServer:
         `concepto`: 1 = productos, 2 = servicios, 3 = productos y servicios (2 y 3 exigen período).
         `modo_periodo` (si no se indica, el del cliente): 'mes' = mes completo, 'dia' = día de
         emisión, 'rango' = el `periodo` indicado como rango, 'sin' = sin período (solo productos).
-        "La de siempre" respeta el modo del cliente."""
+        "La de siempre" respeta el modo del cliente.
+
+        `fecha_comprobante` (DD/MM/AAAA, opcional): fecha del comprobante cuando NO es hoy (por
+        ejemplo, una factura del viernes que se emite el lunes). Sin ella se usa hoy. ARCA permite
+        hasta 5 días corridos antes o después de hoy para productos (concepto 1) y hasta 10 para
+        servicios y productos y servicios (2 y 3), y no admite una fecha anterior a la del último
+        comprobante autorizado en ese punto de venta y tipo (se consulta a ARCA). Se valida acá, al
+        preparar, y de nuevo al emitir. El período por defecto y el vencimiento de pago se calculan
+        desde esa fecha; el vencimiento no puede ser anterior a ella. Si difiere de hoy, el preview
+        lo aclara: mostráselo al usuario."""
         return h.preparar_comprobante(
             perfil, cliente, receptor, None, concepto, items, importe, descripcion, periodo,
-            vto_pago, repetir_ultima, condicion_venta, modo_periodo,
+            vto_pago, repetir_ultima, condicion_venta, modo_periodo, fecha_comprobante,
         )  # fmt: skip
 
     @servidor.tool()

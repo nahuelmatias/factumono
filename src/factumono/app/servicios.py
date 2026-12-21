@@ -25,6 +25,7 @@ from factumono.contexto import Contexto, construir
 from factumono.core import armado, importacion, money, service, topes
 from factumono.core import cuit as cuit_mod
 from factumono.core.diagnostico import Diagnostico, diagnosticar, problemas_para_activar_produccion
+from factumono.core.fechas import distancia_a_hoy
 from factumono.core.fechas import mostrar as fecha_ar
 from factumono.core.lectura import FacturaLeida, NoReconocido
 from factumono.core.models import (
@@ -113,6 +114,7 @@ class VistaPreview:
     condicion_iva: str
     concepto: str
     fecha: str
+    fecha_aclaracion: str | None
     periodo: str | None
     vto_pago: str | None
     items: list[dict[str, str]]
@@ -459,6 +461,7 @@ class Servicios:
         modo_periodo: str = "",
         desde: str = "",
         hasta: str = "",
+        fecha: str = "",
     ) -> VistaPreview:
         ctx = self.ctx()
         assert ctx.historial
@@ -477,6 +480,12 @@ class Servicios:
         except ValueError as e:
             raise ErrorUsuario(str(e)) from None
         desde_f, hasta_f = p_desde, p_hasta
+        f_cbte = None
+        if fecha.strip():
+            try:
+                f_cbte = armado.parsear_fecha(fecha)
+            except ValueError as e:
+                raise ErrorUsuario(str(e)) from None
         vto = None
         if vto_pago.strip():
             try:
@@ -515,6 +524,7 @@ class Servicios:
                 hasta=hasta_f,
                 vto_pago=vto,
                 modo_periodo=modo,
+                fecha=f_cbte,
             )
         else:
             assert cli is not None
@@ -533,6 +543,7 @@ class Servicios:
                     hasta=hasta_f,
                     vto_dias=cli.vto_dias,
                     modo=modo,
+                    fecha=f_cbte,
                 )
                 if vto:
                     c = replace(c, vto_pago=vto)
@@ -568,9 +579,11 @@ class Servicios:
                     vto_dias=cli.vto_dias,
                     condicion_venta=cli.condicion_venta,
                     modo_periodo=modo,
+                    fecha=f_cbte,
                 )
         try:
             c.validar()
+            service.verificar_fecha(ctx.wsfe, c, hoy)
         except ValueError as e:
             raise ErrorUsuario(str(e)) from None
         return self._guardar_borrador(ctx, c, nota=nota)
@@ -676,6 +689,11 @@ class Servicios:
             condicion_iva=r.condicion_iva,
             concepto=NOMBRES_CONCEPTO[c.concepto],
             fecha=fecha_ar(c.fecha),
+            fecha_aclaracion=(
+                f"distinta de hoy ({fecha_ar(self.hoy)}): {distancia_a_hoy(c.fecha, self.hoy)}"
+                if c.fecha != self.hoy
+                else None
+            ),
             periodo=periodo,
             vto_pago=fecha_ar(c.vto_pago) if periodo and c.vto_pago else None,
             items=[
@@ -720,6 +738,7 @@ class Servicios:
             ambiente=b.ambiente,
             c=b.comprobante,
             clave=f"gui-{b.id}",
+            hoy=self.hoy,
         )
         ctx.borradores.marcar_emitido(b.id)
         r = em.registro

@@ -19,6 +19,10 @@
 
   <div id="opciones">{% include "_opciones.html" %}</div>
 
+  <label for="fecha">Fecha del comprobante (opcional: si la dejás vacía, hoy)</label>
+  <input id="fecha" name="fecha" type="date">
+  <small>Sirve para facturar algo de unos días atrás. ARCA permite hasta 5 días antes o después de hoy para productos y hasta 10 para servicios, y nunca una fecha anterior a la de tu último comprobante.</small>
+
   <label for="descripcion">Detalle (opcional: si lo dejás, uso el habitual del cliente)</label>
   <input id="descripcion" name="descripcion" placeholder="Servicios de consultoría">
   <div class="acciones"><button type="submit" class="grande">Ver cómo queda</button></div>

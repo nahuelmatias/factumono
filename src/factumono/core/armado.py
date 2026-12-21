@@ -187,8 +187,12 @@ def armar_comprobante(
     vto_dias: int = 4,
     condicion_venta: str = "Contado",
     modo_periodo: str = "mes_completo",
+    fecha: date | None = None,
 ) -> Comprobante:
+    """Arma el comprobante. `fecha` es la del comprobante (por defecto, `hoy`); el período según
+    el modo y el vencimiento por defecto se calculan a partir de ella."""
     conc = parsear_concepto(concepto)
+    fecha = fecha or hoy
     c = Comprobante(
         perfil=perfil,
         punto_venta=punto_venta,
@@ -196,16 +200,16 @@ def armar_comprobante(
         concepto=conc,
         receptor=receptor,
         items=items,
-        fecha=hoy,
+        fecha=fecha,
         condicion_venta=condicion_venta,
     )
-    periodo = resolver_periodo(modo_periodo, conc, hoy, desde, hasta)
+    periodo = resolver_periodo(modo_periodo, conc, fecha, desde, hasta)
     if periodo:  # servicios (2) y productos y servicios (3): período y vencimiento obligatorios
         c = replace(
             c,
             periodo_desde=periodo[0],
             periodo_hasta=periodo[1],
-            vto_pago=vto_pago or hoy + timedelta(days=vto_dias),
+            vto_pago=vto_pago or fecha + timedelta(days=vto_dias),
         )
     c.validar()
     return c
@@ -296,14 +300,17 @@ def repetir_ultima(
     hasta: date | None = None,
     vto_dias: int = 4,
     modo: str = "auto",
+    fecha: date | None = None,
 ) -> Comprobante:
-    """La misma factura que `ultima`, con el período corrido (o el indicado) y fecha de hoy.
+    """La misma factura que `ultima`, con el período corrido (o el indicado) y fecha de hoy
+    (o la `fecha` indicada: el período y el vencimiento se calculan desde ella).
 
     El período nuevo depende del modo del cliente: mes completo → el mes siguiente al último
     facturado; día de emisión → hoy; rango → el mismo rango un mes después; sin período → ninguno
     (solo productos); auto → se deduce de la última factura.
     """
     o = ultima.comprobante
+    hoy = fecha or hoy
     items = o.items
     if importe is not None:
         if len(items) != 1 or items[0].cantidad != 1:

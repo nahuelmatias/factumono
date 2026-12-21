@@ -318,6 +318,32 @@ factumono emitir --cliente acme --precio 1500 --concepto 3 --modo-periodo mes
 En la ventana y en el MCP el concepto y el modo se eligen igual (con un selector claro). Los clientes
 que ya tenías quedan en modo «automático» (se deduce de la última factura, como hasta ahora).
 
+## Facturar con una fecha anterior
+
+¿Te olvidaste de facturar el viernes y es lunes? Podés poner la **fecha del comprobante** (por defecto
+es hoy):
+
+```
+factumono emitir --cliente acme --precio 1500 --fecha 18/12/2026
+```
+
+En la ventana, el campo «Fecha del comprobante» de *Nueva factura*; desde la IA, «con fecha 18/12».
+Las reglas son las de ARCA (manual WSFEv1, campo `CbteFch`), y se validan **antes** de pedir el CAE,
+al preparar y de nuevo al emitir:
+
+| Concepto | Fecha permitida (respecto de hoy) |
+|---|---|
+| Productos | hasta 5 días antes o después (hacia adelante, sin cambiar de mes) |
+| Servicios, o productos y servicios | hasta 10 días antes o después |
+
+- No puede ser anterior a la del **último comprobante** de ese punto de venta y tipo (se lo
+  consulta a ARCA, así que vale aunque hayas emitido desde otra PC).
+- En servicios, el vencimiento de pago por defecto se cuenta desde la fecha elegida y no puede ser
+  anterior a ella. El período por defecto («mes completo» o «día de emisión») también sale de esa
+  fecha; si indicás el período a mano, manda el tuyo.
+- El preview aclara cuando la fecha no es hoy («3 días antes de hoy»), y esa fecha es la que sale
+  en el PDF, en el QR y en tu historial.
+
 ## Si venís de la versión anterior (cambio de nombre)
 
 El programa se llamaba distinto antes de ser **Factumono**. La primera vez que corre esta versión

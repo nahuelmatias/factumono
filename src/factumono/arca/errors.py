@@ -20,8 +20,18 @@ MAPA_ERRORES: dict[int, tuple[str, str]] = {
         "Revisá el CUIT/DNI del receptor.",
     ),
     10016: (
-        "El número de comprobante no es el siguiente al último autorizado.",
-        "Consultá el último autorizado (`factumono ultimo`) y reintentá.",
+        "El número de comprobante no es el siguiente al último autorizado, o la fecha del "
+        "comprobante no está permitida (hasta 5 días antes o después para productos, 10 para "
+        "servicios, y no anterior a la del último comprobante).",
+        "Consultá el último autorizado (`factumono ultimo`) y revisá la fecha del comprobante.",
+    ),
+    10036: (
+        "El vencimiento de pago es anterior a la fecha del comprobante.",
+        "Poné un vencimiento igual o posterior a la fecha del comprobante.",
+    ),
+    10152: (
+        "Para productos, una fecha del comprobante posterior a hoy tiene que ser del mismo mes.",
+        "Usá una fecha de este mes (o de hoy hacia atrás, hasta 5 días).",
     ),
     10238: ("La CUIT del receptor no existe.", "Verificá la CUIT del receptor."),
     10242: (

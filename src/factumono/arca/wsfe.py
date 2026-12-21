@@ -1,7 +1,7 @@
 """WSFEv1: cliente SOAP liviano (httpx + plantillas XML).
 
-Referencia: manual del desarrollador WSFEv1 (RG 4291) v4.7. El orden de los elementos de
-`FECAEDetRequest` sigue el WSDL oficial (es una secuencia: el orden importa).
+Referencia: manual del desarrollador WSFEv1 (RG 4291) v4.7 (las reglas de fechas, v4.8). El orden
+de los elementos de `FECAEDetRequest` sigue el WSDL oficial (es una secuencia: el orden importa).
 """
 
 import json

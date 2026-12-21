@@ -593,7 +593,13 @@ def _pdf_o_aviso(reg: Registro) -> None:
 def _emitir_y_mostrar(ctx: Contexto, c: Comprobante, clave: str) -> None:
     """Emite con idempotencia + reconciliación, muestra el resultado y guarda el PDF."""
     em = service.emitir(
-        _historial(ctx), ctx.wsfe, perfil=ctx.perfil_nombre, ambiente=ctx.ambiente, c=c, clave=clave
+        _historial(ctx),
+        ctx.wsfe,
+        perfil=ctx.perfil_nombre,
+        ambiente=ctx.ambiente,
+        c=c,
+        clave=clave,
+        hoy=date.today(),
     )
     reg = em.registro
     if em.reutilizado:
@@ -708,7 +714,16 @@ def emitir(
     ] = None,
     vto_pago: Annotated[str | None, typer.Option(help="Vencimiento de pago (DD/MM/AAAA).")] = None,
     vto_dias: Annotated[
-        int | None, typer.Option(help="Si no hay --vto-pago: días desde hoy (por defecto 4).")
+        int | None,
+        typer.Option(help="Si no hay --vto-pago: días desde la fecha del comprobante (def. 4)."),
+    ] = None,
+    fecha: Annotated[
+        str | None,
+        typer.Option(
+            help="Fecha del comprobante (DD/MM/AAAA) si no es hoy. ARCA permite hasta 5 días "
+            "antes o después para productos y 10 para servicios, y no una anterior a la del "
+            "último comprobante."
+        ),
     ] = None,
     condicion_venta: Annotated[str, typer.Option(help="Condición de venta.")] = "Contado",
     clave: Annotated[
@@ -736,6 +751,7 @@ def emitir(
         if periodo:
             p_desde, p_hasta = armado.parsear_periodo(periodo, hoy)
         p_vto = _parsear_fecha(vto_pago) if vto_pago else None
+        f_cbte = _parsear_fecha(fecha) if fecha else None
         precio_dec = money.parsear(precio) if precio else None
         if repetir_ultima and not cliente:
             raise ValueError("--repetir-ultima necesita --cliente.")
@@ -752,6 +768,7 @@ def emitir(
                     hasta=p_hasta,
                     vto_dias=vto_dias if vto_dias is not None else cli.vto_dias,
                     modo=modo_periodo or cli.modo_periodo,
+                    fecha=f_cbte,
                 )
                 if p_vto:
                     c = replace(c, vto_pago=p_vto)
@@ -795,6 +812,7 @@ def emitir(
                     vto_dias=vto_dias if vto_dias is not None else cli.vto_dias,
                     condicion_venta=condicion_venta,
                     modo_periodo=modo_periodo or cli.modo_periodo,
+                    fecha=f_cbte,
                 )
         else:
             if not descripcion or precio_dec is None:
@@ -835,12 +853,14 @@ def emitir(
                 vto_dias=vto_dias if vto_dias is not None else 4,
                 condicion_venta=condicion_venta,
                 modo_periodo=modo_periodo or "mes",
+                fecha=f_cbte,
             )
         c.validar()
+        service.verificar_fecha(ctx.wsfe, c, hoy)
         _avisar_brecha(ctx, yes)
         numero = ctx.wsfe.proximo_numero(pv, FACTURA_C)
         duplicados = ctx.posibles_duplicados(c)
-        preview = texto_preview(c, ctx.etiqueta, numero, ctx.aviso_ambiente)
+        preview = texto_preview(c, ctx.etiqueta, numero, ctx.aviso_ambiente, hoy)
         _confirmar_emision(ctx, preview, yes, duplicados)
         _emitir_y_mostrar(ctx, c, clave or str(uuid.uuid4()))
 

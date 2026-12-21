@@ -321,11 +321,12 @@ def crear_app(
         modo_periodo: Annotated[str, Form()] = "",
         desde: Annotated[str, Form()] = "",
         hasta: Annotated[str, Form()] = "",
+        fecha: Annotated[str, Form()] = "",
     ) -> HTMLResponse:
         v = svc.preparar_factura(
             cliente=cliente, importe=importe, descripcion=descripcion, periodo=periodo,
             vto_pago=vto_pago, repetir=bool(repetir), concepto=concepto,
-            modo_periodo=modo_periodo, desde=desde, hasta=hasta,
+            modo_periodo=modo_periodo, desde=desde, hasta=hasta, fecha=fecha,
         )  # fmt: skip
         return parcial(request, "_preview.html", v=v)
 

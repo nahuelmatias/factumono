@@ -157,6 +157,7 @@ class Herramientas:
         avisos_extra: list[str] | None = None,
     ) -> str:
         assert ctx.historial
+        service.verificar_fecha(ctx.wsfe, c, self.hoy)
         numero = ctx.wsfe.proximo_numero(c.punto_venta, c.cbte_tipo)
         avisos = list(avisos_extra or [])
         # Los parecidos son solo informativos: no piden confirmación extra (un comercio puede
@@ -185,6 +186,7 @@ class Herramientas:
             avisos=avisos,
             info=info,
             nota=nota,
+            hoy=self.hoy,
         )
         return texto + (
             f'\n\nPara emitir: `emitir_comprobante` con `borrador_id="{b.id}"` y `confirmo=true`'
@@ -534,11 +536,13 @@ class Herramientas:
         repetir_ultima: bool = False,
         condicion_venta: str = "Contado",
         modo_periodo: str | None = None,
+        fecha_comprobante: str | None = None,
     ) -> str:
         ctx = None
         try:
             ctx = self._contexto(perfil)
             hoy = self.hoy
+            fecha = armado.parsear_fecha(fecha_comprobante) if fecha_comprobante else None
             pv = ctx.perfil.punto_venta
             if not pv:
                 raise ValueError(
@@ -567,6 +571,7 @@ class Herramientas:
                         hasta=hasta,
                         vto_dias=cli.vto_dias,
                         modo=modo_periodo or cli.modo_periodo,
+                        fecha=fecha,
                     )
                     if vto:
                         c = replace(c, vto_pago=vto)
@@ -606,6 +611,7 @@ class Herramientas:
                         vto_dias=cli.vto_dias,
                         condicion_venta=condicion_venta,
                         modo_periodo=modo_periodo or cli.modo_periodo,
+                        fecha=fecha,
                     )
             else:
                 if repetir_ultima:
@@ -633,6 +639,7 @@ class Herramientas:
                     vto_pago=vto,
                     condicion_venta=condicion_venta,
                     modo_periodo=modo_periodo or "mes",
+                    fecha=fecha,
                 )
             return self._responder(ctx, self._preparar(ctx, c, nota=nota))
         except (*_ERRORES, httpx.HTTPError) as e:
@@ -794,6 +801,7 @@ class Herramientas:
                 ambiente=b.ambiente,
                 c=b.comprobante,
                 clave=f"mcp-{b.id}",
+                hoy=self.hoy,
             )
             ctx.borradores.marcar_emitido(b.id)
             return self._responder(ctx, self._resultado(em))
