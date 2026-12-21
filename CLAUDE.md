@@ -112,7 +112,7 @@ Documentación: manuales de WSAA y WSFEv1 en el sitio de ARCA (sección Web Serv
 
 ## 7. Empaquetado y distribución (GitHub Releases)
 
-No hace falta tener cada SO: se compila en **GitHub Actions** con una matriz `windows-latest`, `ubuntu-latest` y `macos-14` (arm64). PyInstaller no cross-compila, por eso se usa un runner por SO.
+No hace falta tener cada SO: se compila en **GitHub Actions** con una matriz `windows-latest`, `ubuntu-latest` y `macos-15` (arm64). PyInstaller no cross-compila, por eso se usa un runner por SO.
 - **Windows**: PyInstaller (`--onedir`) + **Inno Setup** → `Factumono-Setup-x.y.z.exe`. Instala por usuario (sin admin), crea accesos directos e ícono en la bandeja (`pystray`) que abre la UI. Sin firma de código, SmartScreen va a advertir: documentarlo en el README y evaluar más adelante firma gratuita para OSS (ej. SignPath).
 - **Linux**: AppImage (y opcionalmente `.deb`).
 - **macOS**: `.app` dentro de un `.dmg` para arm64, sin firmar. Documentar cómo abrirlo pese a Gatekeeper (clic derecho → Abrir). Firma y notarización quedan para después (requiere cuenta Apple Developer paga).
